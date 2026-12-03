@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Briefcase, TrendingUp, LineChart, Database, Activity, ClipboardList, Settings, ChevronDown, Calculator, Terminal, Rocket, Zap } from "lucide-react";
+import { LayoutDashboard, Briefcase, TrendingUp, LineChart, Database, Activity, ClipboardList, Settings, ChevronDown, Calculator, CalendarClock, BookOpen, Terminal, Rocket, Zap, CalendarDays } from "lucide-react";
 import clsx from "clsx";
 import { useState, useContext, MouseEvent } from "react";
 import { ColorModeContext } from "@/components/ThemeRegistry";
@@ -11,6 +11,8 @@ import { Sun, Moon } from "lucide-react";
 
 const navItems = [
     { name: "Dashboard", href: "/", icon: LayoutDashboard },
+    { name: "🤖 AI Cockpit", href: "/agents", icon: Zap },
+    { name: "⚡ NVIDIA Logs", href: "/nvidia-logs", icon: Terminal },
     { name: "Portfolio", href: "/portfolio", icon: Briefcase },
     {
         name: "Positions",
@@ -50,12 +52,18 @@ const navItems = [
         icon: Settings,
         children: [
             { name: "Agent Control", href: "/agents", icon: Terminal },
+            { name: "⚡ NVIDIA API Logs", href: "/nvidia-logs", icon: Zap },
+            { name: "Agent Trades & Equity", href: "/agents/trades", icon: TrendingUp },
             { name: "Data Viewer", href: "/data-viewer", icon: Database },
             { name: "Pre-Order Checklist", href: "/rule-checklist", icon: ClipboardList },
             { name: "Paper Trading", href: "/paper-trading", icon: ClipboardList },
             { name: "Backtesting", href: "/backtest", icon: Activity },
             { name: "Strategy Studio", href: "/strategy-studio", icon: Activity },
             { name: "Compound Calculator", href: "/compound-calculator", icon: Calculator },
+            { name: "Working Days Countdown", href: "/days-calculator", icon: CalendarDays },
+            { name: "Days Countdown", href: "/days-calculator", icon: CalendarClock },
+            { name: "Market & Graph Notes", href: "/market-notes", icon: BookOpen },
+            { name: "PnL Analysis", href: "/pnl", icon: TrendingUp },
         ]
     }
 ];

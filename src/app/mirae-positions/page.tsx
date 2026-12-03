@@ -31,10 +31,78 @@ export default function MiraePositionsPage() {
         if (!silent) setLoading(true);
         try {
             const res = await getMiraePositions();
-            const p = res?.data?.data || [];
-            // Assuming Mirae's positions array is inside res.data.data or res.data depending on structure.
-            // Let's be safe:
-            const posArray = Array.isArray(p) ? p : (Array.isArray(res?.data) ? res.data : []);
+            if (!res) {
+                setPositions([]);
+                return;
+            }
+
+            // Recursive helper to safely extract first array of objects
+            const findArray = (obj: any): any[] => {
+                if (!obj) return [];
+                if (Array.isArray(obj)) return obj;
+                if (Array.isArray(obj.positions)) return obj.positions;
+                if (Array.isArray(obj.data)) return obj.data;
+                if (Array.isArray(obj.result)) return obj.result;
+
+                if (typeof obj === 'object') {
+                    for (const key of Object.keys(obj)) {
+                        const val = obj[key];
+                        if (Array.isArray(val)) return val;
+                        if (val && typeof val === 'object') {
+                            const nested = findArray(val);
+                            if (nested.length > 0) return nested;
+                        }
+                    }
+                }
+                return [];
+            };
+
+            const positionsList = findArray(res);
+
+            // Map to normalized keys expected by UI
+            const posArray = positionsList.map((pos: any) => {
+                const trading_symbol = String(
+                    pos.tradingsymbol ?? pos.trading_symbol ?? pos.tradingSymbol ?? pos.tsym ?? pos.symbol ?? ""
+                );
+                const exchange = String(pos.exchange ?? pos.exch ?? "NSE");
+
+                const buy_qty = Number(pos.buy_quantity ?? pos.buyQty ?? pos.day_buy_quantity ?? 0);
+                const sell_qty = Number(pos.sell_quantity ?? pos.sellQty ?? pos.day_sell_quantity ?? 0);
+                const net_qty = buy_qty - sell_qty;
+                const quantity = net_qty !== 0 ? net_qty : Number(pos.quantity ?? pos.netQty ?? pos.net_quantity ?? 0);
+
+                const average_price = Number(pos.average_price ?? pos.avgPrc ?? pos.averagePrice ?? pos.buy_price ?? 0);
+                const last_price = Number(pos.last_price ?? pos.ltp ?? pos.lastPrice ?? pos.close_price ?? 0);
+
+                const urPL = Number(pos.unrealised ?? pos.urPL ?? pos.unrealizedProfitLoss ?? pos.unrealized_pnl ?? 0);
+                const rpnl = Number(pos.realised ?? pos.rpnl ?? pos.realisedPnL ?? pos.realizedPL ?? pos.realized_pnl ?? 0);
+
+                let pnl = Number(pos.pnl ?? pos.netPL ?? pos.netPnl ?? 0);
+                if (pnl === 0) {
+                    if (urPL !== 0 || rpnl !== 0) {
+                        pnl = urPL + rpnl;
+                    } else if (quantity !== 0 && last_price > 0 && average_price > 0) {
+                        pnl = (last_price - average_price) * quantity;
+                    }
+                }
+
+                const instrument_key = trading_symbol
+                    ? `${exchange}:${trading_symbol}`
+                    : String(pos.instrument_token ?? pos.instrument_key ?? pos.token ?? "");
+
+                return {
+                    ...pos,
+                    quantity,
+                    average_price,
+                    last_price,
+                    pnl,
+                    trading_symbol,
+                    exchange,
+                    instrument_key,
+                    instrument_token: String(pos.instrument_token ?? pos.instrument_key ?? "")
+                };
+            });
+
             setPositions(posArray);
 
             // Check SL/Target triggers
@@ -44,7 +112,7 @@ export default function MiraePositionsPage() {
         } finally {
             if (!silent) setLoading(false);
         }
-    }, []);
+    }, [monitors]);
 
     const fetchFunds = useCallback(async () => {
         const f = await getMiraeFunds();

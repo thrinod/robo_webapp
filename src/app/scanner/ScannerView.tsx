@@ -16,7 +16,10 @@ interface ScannerData {
     [key: string]: any;
 }
 
-type SortKey = 'name' | 'ltp' | 'volume' | 'vol_surge' | 'change' | 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'change_7d' | 'change_30d' | 'rsi' | 'adx' | 'stoch_k' | 'stoch_d' | 'dmp' | 'dmn' | 'macd_hist' | 'bb_upper' | 'bb_middle' | 'bb_lower' | 'sma_50' | 'sma_200' | 's1' | 'r1' | 's2' | 'r2' | 'box_formation' | 'high_52w' | 'low_52w';
+type SortKey = 'name' | 'ltp' | 'volume' | 'vol_surge' | 'change' | 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'change_7d' | 'change_30d' | 'rsi' | 'adx' | 'stoch_k' | 'stoch_d' | 'dmp' | 'dmn' | 'macd_hist' | 'bb_upper' | 'bb_middle' | 'bb_lower' | 'sma_50' | 'sma_200' | 's1' | 'r1' | 's2' | 'r2' | 'box_formation' | 'high_52w' | 'low_52w'
+    | 'weekly_rsi' | 'weekly_macd' | 'weekly_macd_signal' | 'weekly_macd_hist' | 'weekly_stoch_k' | 'weekly_stoch_d' | 'weekly_adx' | 'weekly_sma_50' | 'weekly_sma_200'
+    | 'monthly_rsi' | 'monthly_macd' | 'monthly_macd_signal' | 'monthly_macd_hist' | 'monthly_stoch_k' | 'monthly_stoch_d' | 'monthly_adx' | 'monthly_sma_50' | 'monthly_sma_200'
+    | 'multibagger_score';
 
 interface FilterRule {
     id: string;
@@ -34,17 +37,36 @@ const COLUMN_LABELS: Record<SortKey, string> = {
     d1: 'D-1 %', d2: 'D-2 %', d3: 'D-3 %', d4: 'D-4 %', d5: 'D-5 %',
     change_7d: '7D Change %',
     change_30d: '30D Change %',
-    rsi: 'RSI',
-    adx: 'ADX',
+    rsi: 'RSI (Daily)',
+    adx: 'ADX (Daily)',
     stoch_k: 'Stoch K', stoch_d: 'Stoch D',
     dmp: '+DI', dmn: '-DI',
-    macd_hist: 'MACD Hist',
+    macd_hist: 'MACD Hist (Daily)',
     bb_upper: 'BB Upper', bb_middle: 'BB Middle', bb_lower: 'BB Lower',
     sma_50: 'SMA 50', sma_200: 'SMA 200',
     s1: 'S1 Pivot', r1: 'R1 Pivot', s2: 'S2 Pivot', r2: 'R2 Pivot',
     box_formation: 'Box Containment',
     high_52w: '52W High',
-    low_52w: '52W Low'
+    low_52w: '52W Low',
+    weekly_rsi: 'Weekly RSI',
+    weekly_macd: 'Weekly MACD',
+    weekly_macd_signal: 'Weekly MACD Signal',
+    weekly_macd_hist: 'Weekly MACD Hist',
+    weekly_stoch_k: 'Weekly Stoch K',
+    weekly_stoch_d: 'Weekly Stoch D',
+    weekly_adx: 'Weekly ADX',
+    weekly_sma_50: 'Weekly SMA 50',
+    weekly_sma_200: 'Weekly SMA 200',
+    monthly_rsi: 'Monthly RSI',
+    monthly_macd: 'Monthly MACD',
+    monthly_macd_signal: 'Monthly MACD Signal',
+    monthly_macd_hist: 'Monthly MACD Hist',
+    monthly_stoch_k: 'Monthly Stoch K',
+    monthly_stoch_d: 'Monthly Stoch D',
+    monthly_adx: 'Monthly ADX',
+    monthly_sma_50: 'Monthly SMA 50',
+    monthly_sma_200: 'Monthly SMA 200',
+    multibagger_score: 'Multibagger MACD Score'
 };
 
 const FILTERABLE_COLUMNS: SortKey[] = [
@@ -54,7 +76,10 @@ const FILTERABLE_COLUMNS: SortKey[] = [
     'high_52w', 'low_52w',
     'rsi', 'adx', 'stoch_k', 'stoch_d', 'dmp', 'dmn',
     'macd_hist', 'bb_upper', 'bb_middle', 'bb_lower',
-    'sma_50', 'sma_200', 's1', 'r1', 's2', 'r2'
+    'sma_50', 'sma_200', 's1', 'r1', 's2', 'r2',
+    'weekly_rsi', 'weekly_macd', 'weekly_macd_signal', 'weekly_macd_hist', 'weekly_stoch_k', 'weekly_stoch_d', 'weekly_adx', 'weekly_sma_50', 'weekly_sma_200',
+    'monthly_rsi', 'monthly_macd', 'monthly_macd_signal', 'monthly_macd_hist', 'monthly_stoch_k', 'monthly_stoch_d', 'monthly_adx', 'monthly_sma_50', 'monthly_sma_200',
+    'multibagger_score'
 ];
 
 // Dual-layer cache: memoryCache + sessionStorage
@@ -131,11 +156,33 @@ export default function ScannerView({ mode }: ScannerViewProps) {
     const [autoRefresh, setAutoRefresh] = useState(false);
     const [refreshInterval, setRefreshInterval] = useState(5); // Minutes
     const [filters, setFilters] = useState<FilterRule[]>([]);
+    const [timeframeView, setTimeframeView] = useState<'all' | 'daily' | 'weekly' | 'monthly' | 'multibagger'>('all');
     const [newFilter, setNewFilter] = useState<Omit<FilterRule, 'id'>>({
         column: 'rsi',
         operator: '<',
         value: 30
     });
+
+    const applyMultibaggerPreset = () => {
+        setTimeframeView('multibagger');
+        if (!filters.some(f => f.column === 'multibagger_score')) {
+            setFilters(prev => [...prev, { id: Date.now().toString(), column: 'multibagger_score', operator: '>=', value: 60 }]);
+        }
+    };
+
+    const applyMonthlyMacdPreset = () => {
+        setTimeframeView('monthly');
+        if (!filters.some(f => f.column === 'monthly_macd_hist')) {
+            setFilters(prev => [...prev, { id: Date.now().toString(), column: 'monthly_macd_hist', operator: '>', value: 0 }]);
+        }
+    };
+
+    const applyWeeklyMacdPreset = () => {
+        setTimeframeView('weekly');
+        if (!filters.some(f => f.column === 'weekly_macd_hist')) {
+            setFilters(prev => [...prev, { id: Date.now().toString(), column: 'weekly_macd_hist', operator: '>', value: 0 }]);
+        }
+    };
     const autoRefreshRef = useRef<any>(null);
     const topScrollRef = useRef<HTMLDivElement>(null);
     const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -702,6 +749,8 @@ export default function ScannerView({ mode }: ScannerViewProps) {
                             <MenuItem value="30minute">30 Min</MenuItem>
                             <MenuItem value="60minute">1 Hour</MenuItem>
                             <MenuItem value="day">Day</MenuItem>
+                            <MenuItem value="week">Week</MenuItem>
+                            <MenuItem value="month">Month</MenuItem>
                         </MuiSelect>
                     </FormControl>
 
@@ -815,10 +864,22 @@ export default function ScannerView({ mode }: ScannerViewProps) {
                                 variant="contained"
                                 color="success"
                                 startIcon={<Activity size={16} />}
-                                onClick={() => handleStartScan(10, true)}
+                                onClick={() => handleStartScan(10, false)}
                                 disabled={sortedInstruments.length === 0}
+                                title="Fast incremental scan using DB cache"
                             >
-                                Start Scan (Force)
+                                Start Scan
+                            </Button>
+
+                            <Button
+                                variant="contained"
+                                color="error"
+                                startIcon={<RefreshCw size={16} />}
+                                onClick={() => handleStartScan(10, true)}
+                                disabled={sortedInstruments.length === 0 || isProcessing}
+                                title="Force purge DB cache and re-download full historical data from Upstox"
+                            >
+                                Force Scan (Full)
                             </Button>
 
                             <div className="flex items-center gap-1 bg-gray-200 dark:bg-[#252d3d] px-2 py-1 rounded">
@@ -931,6 +992,76 @@ export default function ScannerView({ mode }: ScannerViewProps) {
                     <div className="text-xs text-gray-500 mt-2">Showing {sortedInstruments.length} of {instruments.length} instruments</div>
                     </>
                 )}
+
+                {/* Timeframe View & Multibagger Quick Presets */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-3 border-t border-gray-100 dark:border-gray-700">
+                    <div className="flex items-center gap-2">
+                        <Typography variant="caption" className="font-bold text-gray-500 dark:text-slate-400">View Focus:</Typography>
+                        <div className="flex bg-gray-100 dark:bg-[#1a202c] p-1 rounded-md text-xs">
+                            <button
+                                onClick={() => setTimeframeView('all')}
+                                className={`px-2.5 py-1 rounded font-medium transition ${timeframeView === 'all' ? 'bg-white dark:bg-[#2d3748] shadow text-blue-600 dark:text-blue-400 font-bold' : 'text-gray-600 dark:text-slate-400'}`}
+                            >
+                                All Columns
+                            </button>
+                            <button
+                                onClick={() => setTimeframeView('daily')}
+                                className={`px-2.5 py-1 rounded font-medium transition ${timeframeView === 'daily' ? 'bg-white dark:bg-[#2d3748] shadow text-blue-600 dark:text-blue-400 font-bold' : 'text-gray-600 dark:text-slate-400'}`}
+                            >
+                                Daily
+                            </button>
+                            <button
+                                onClick={() => setTimeframeView('weekly')}
+                                className={`px-2.5 py-1 rounded font-medium transition ${timeframeView === 'weekly' ? 'bg-white dark:bg-[#2d3748] shadow text-indigo-600 dark:text-indigo-400 font-bold' : 'text-gray-600 dark:text-slate-400'}`}
+                            >
+                                Weekly
+                            </button>
+                            <button
+                                onClick={() => setTimeframeView('monthly')}
+                                className={`px-2.5 py-1 rounded font-medium transition ${timeframeView === 'monthly' ? 'bg-white dark:bg-[#2d3748] shadow text-purple-600 dark:text-purple-400 font-bold' : 'text-gray-600 dark:text-slate-400'}`}
+                            >
+                                Monthly
+                            </button>
+                            <button
+                                onClick={() => setTimeframeView('multibagger')}
+                                className={`px-2.5 py-1 rounded font-bold transition ${timeframeView === 'multibagger' ? 'bg-amber-500 text-white shadow' : 'text-amber-600 dark:text-amber-400'}`}
+                            >
+                                🔥 Multibagger Setup Focus
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Typography variant="caption" className="font-bold text-gray-500 dark:text-slate-400">Quick Filters:</Typography>
+                        <Button
+                            size="small"
+                            variant="contained"
+                            color="warning"
+                            className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                            onClick={applyMultibaggerPreset}
+                        >
+                            🎯 Multibagger Setup (Monthly MACD)
+                        </Button>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="secondary"
+                            className="text-xs"
+                            onClick={applyMonthlyMacdPreset}
+                        >
+                            📅 Monthly Bullish MACD
+                        </Button>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                            className="text-xs"
+                            onClick={applyWeeklyMacdPreset}
+                        >
+                            ⚡ Weekly Bullish MACD
+                        </Button>
+                    </div>
+                </div>
             </div>
 
             {/* Top Sync Scrollbar */}
@@ -956,31 +1087,59 @@ export default function ScannerView({ mode }: ScannerViewProps) {
                             <TableRow>
                                 <SortHeader id="name" label="Instrument" align="left" sticky={true} />
                                 <SortHeader id="ltp" label="LTP" />
-                                <SortHeader id="volume" label="Vol" />
-                                <SortHeader id="vol_surge" label="Surge" />
                                 <SortHeader id="change" label="Chg %" />
-                                <SortHeader id="high_52w" label="52W High" />
-                                <SortHeader id="low_52w" label="52W Low" />
-                                <SortHeader id="box_formation" label="Box" align="center" />
-                                <SortHeader id="d1" label="D-1" />
-                                <SortHeader id="d2" label="D-2" />
-                                <SortHeader id="d3" label="D-3" />
-                                <SortHeader id="d4" label="D-4" />
-                                <SortHeader id="d5" label="D-5" />
-                                <SortHeader id="change_7d" label="7D" />
-                                <SortHeader id="change_30d" label="30D" />
-                                <SortHeader id="rsi" label="RSI" />
-                                <SortHeader id="adx" label="ADX" />
-                                <SortHeader id="sma_50" label="SMA 50" />
-                                <SortHeader id="sma_200" label="SMA 200" />
-                                <SortHeader id="stoch_k" label="Stochastic" />
-                                <SortHeader id="dmp" label="DMI" />
-                                <SortHeader id="macd_hist" label="MACD" />
-                                <TableCell align="right" className="font-bold dark:bg-[#2d3748] dark:text-slate-200">Bollinger</TableCell>
-                                <SortHeader id="s1" label="S1" />
-                                <SortHeader id="r1" label="R1" />
-                                <SortHeader id="s2" label="S2" />
-                                <SortHeader id="r2" label="R2" />
+                                
+                                {/* Multibagger & Multi-timeframe Summary Headers */}
+                                <SortHeader id="multibagger_score" label="🎯 Setup Score" />
+                                <SortHeader id="monthly_macd_hist" label="📅 Monthly MACD" />
+                                <SortHeader id="weekly_macd_hist" label="⚡ Weekly MACD" />
+
+                                {(timeframeView === 'all' || timeframeView === 'daily') && (
+                                    <>
+                                        <SortHeader id="volume" label="Vol" />
+                                        <SortHeader id="vol_surge" label="Surge" />
+                                        <SortHeader id="high_52w" label="52W High" />
+                                        <SortHeader id="low_52w" label="52W Low" />
+                                        <SortHeader id="box_formation" label="Box" align="center" />
+                                        <SortHeader id="d1" label="D-1" />
+                                        <SortHeader id="d2" label="D-2" />
+                                        <SortHeader id="d3" label="D-3" />
+                                        <SortHeader id="d4" label="D-4" />
+                                        <SortHeader id="d5" label="D-5" />
+                                        <SortHeader id="change_7d" label="7D" />
+                                        <SortHeader id="change_30d" label="30D" />
+                                        <SortHeader id="rsi" label="Daily RSI" />
+                                        <SortHeader id="adx" label="Daily ADX" />
+                                        <SortHeader id="sma_50" label="SMA 50" />
+                                        <SortHeader id="sma_200" label="SMA 200" />
+                                        <SortHeader id="stoch_k" label="Daily Stoch" />
+                                        <SortHeader id="dmp" label="DMI" />
+                                        <SortHeader id="macd_hist" label="Daily MACD" />
+                                        <TableCell align="right" className="font-bold dark:bg-[#2d3748] dark:text-slate-200">Bollinger</TableCell>
+                                        <SortHeader id="s1" label="S1" />
+                                        <SortHeader id="r1" label="R1" />
+                                    </>
+                                )}
+
+                                {(timeframeView === 'all' || timeframeView === 'monthly' || timeframeView === 'multibagger') && (
+                                    <>
+                                        <SortHeader id="monthly_rsi" label="M. RSI" />
+                                        <SortHeader id="monthly_stoch_k" label="M. Stoch" />
+                                        <SortHeader id="monthly_adx" label="M. ADX" />
+                                        <SortHeader id="monthly_sma_50" label="M. SMA 50" />
+                                        <SortHeader id="monthly_sma_200" label="M. SMA 200" />
+                                    </>
+                                )}
+
+                                {(timeframeView === 'all' || timeframeView === 'weekly' || timeframeView === 'multibagger') && (
+                                    <>
+                                        <SortHeader id="weekly_rsi" label="W. RSI" />
+                                        <SortHeader id="weekly_stoch_k" label="W. Stoch" />
+                                        <SortHeader id="weekly_adx" label="W. ADX" />
+                                        <SortHeader id="weekly_sma_50" label="W. SMA 50" />
+                                        <SortHeader id="weekly_sma_200" label="W. SMA 200" />
+                                    </>
+                                )}
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -1031,49 +1190,6 @@ export default function ScannerView({ mode }: ScannerViewProps) {
                                             {hasData ? fmt(ltp) : '-'}
                                         </TableCell>
 
-                                        <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
-                                            {hasData && data?.volume != null ? (
-                                                (() => {
-                                                    const v = data.volume;
-                                                    let display = '';
-                                                    if (v >= 10000000) display = (v / 10000000).toFixed(2) + ' Cr';
-                                                    else if (v >= 100000) display = (v / 100000).toFixed(2) + ' L';
-                                                    else if (v >= 1000) display = (v / 1000).toFixed(1) + ' K';
-                                                    else display = v.toLocaleString();
-                                                    return <span>{display}</span>;
-                                                })()
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right" className="font-mono text-xs">
-                                            {hasData && data?.vol_surge != null ? (
-                                                (() => {
-                                                    const s = data.vol_surge;
-                                                    const surgeStyle = s >= 2.0
-                                                        ? { color: '#10b981', fontWeight: 'bold' as const }
-                                                        : s >= 1.5
-                                                            ? { color: '#f59e0b', fontWeight: 'bold' as const }
-                                                            : { color: '#9ca3af' };
-                                                    return (
-                                                        <div className="flex flex-col items-end">
-                                                            <span style={surgeStyle}>{s.toFixed(1)}x</span>
-                                                            {data.avg_volume_20d && (
-                                                                <span style={{ color: '#6b7280' }} className="text-[10px]">
-                                                                    avg {data.avg_volume_20d >= 10000000
-                                                                        ? (data.avg_volume_20d / 10000000).toFixed(1) + ' Cr'
-                                                                        : data.avg_volume_20d >= 100000
-                                                                            ? (data.avg_volume_20d / 100000).toFixed(1) + ' L'
-                                                                            : data.avg_volume_20d >= 1000
-                                                                                ? (data.avg_volume_20d / 1000).toFixed(0) + ' K'
-                                                                                : data.avg_volume_20d.toLocaleString()}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })()
-                                            ) : '-'}
-                                        </TableCell>
-
                                         <TableCell align="right">
                                             {hasData ? (
                                                 <div className={`text-xs ${change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -1083,202 +1199,296 @@ export default function ScannerView({ mode }: ScannerViewProps) {
                                             ) : '-'}
                                         </TableCell>
 
-                                        <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
-                                            {hasData && data.high_52w ? (
-                                                (() => {
-                                                    const diffPct = ((data.high_52w - ltp) / data.high_52w * 100);
-                                                    const isNearHigh = diffPct <= 3.0;
-                                                    return (
-                                                        <div className="flex flex-col items-end">
-                                                            <span style={isNearHigh ? { color: "#10b981", fontWeight: "bold" } : {}}>
-                                                                {fmt(data.high_52w)}
-                                                            </span>
-                                                            {ltp > 0 && (
-                                                                <span 
-                                                                    style={isNearHigh ? { color: "#10b981", fontWeight: "bold" } : { color: "#9ca3af" }}
-                                                                    className="text-[10px]"
-                                                                >
-                                                                    {diffPct.toFixed(1)}% below
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })()
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
-                                            {hasData && data.low_52w ? (
-                                                (() => {
-                                                    const diffPct = ((ltp - data.low_52w) / data.low_52w * 100);
-                                                    const isNearLow = diffPct <= 3.0;
-                                                    return (
-                                                        <div className="flex flex-col items-end">
-                                                            <span style={isNearLow ? { color: "#f43f5e", fontWeight: "bold" } : {}}>
-                                                                {fmt(data.low_52w)}
-                                                            </span>
-                                                            {ltp > 0 && (
-                                                                <span 
-                                                                    style={isNearLow ? { color: "#f43f5e", fontWeight: "bold" } : { color: "#9ca3af" }}
-                                                                    className="text-[10px]"
-                                                                >
-                                                                    {diffPct.toFixed(1)}% above
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })()
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="center">
-                                            {hasData && indicators.box_formation ? (
-                                                <div className="flex flex-col items-center gap-1 min-w-[50px]">
-                                                    {indicators.box_formation.breakout === 'up' && (
-                                                        <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 font-bold px-1.5 py-0.5 rounded text-[10px] border border-emerald-200 dark:border-emerald-800">🚀 UP</span>
-                                                    )}
-                                                    {indicators.box_formation.breakout === 'down' && (
-                                                        <span className="bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 font-bold px-1.5 py-0.5 rounded text-[10px] border border-rose-200 dark:border-rose-800">📉 DOWN</span>
-                                                    )}
-                                                    {indicators.box_formation.breakout === 'none' && indicators.box_formation.detected && (
-                                                        <span className="bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 font-bold px-1.5 py-0.5 rounded text-[10px] border border-blue-200 dark:border-blue-800">BOX</span>
-                                                    )}
-                                                    {!indicators.box_formation.detected && indicators.box_formation.breakout === 'none' && (
-                                                        <span className="text-[10px] text-gray-400">-</span>
-                                                    )}
-                                                    {indicators.box_formation.detected && (
-                                                        <span className="text-[9px] text-gray-500 dark:text-slate-400 font-mono">{indicators.box_formation.containment}%</span>
+                                        {/* Multibagger Score Badge Cell */}
+                                        <TableCell align="right">
+                                            {hasData && indicators.multibagger_score != null ? (
+                                                <div className="flex flex-col items-end">
+                                                    <span
+                                                        title={indicators.multibagger_reasons?.join(" | ") || ""}
+                                                        className={`px-2 py-0.5 rounded-full text-xs font-bold font-mono border ${
+                                                            indicators.multibagger_score >= 60
+                                                                ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/50 dark:text-amber-300 dark:border-amber-700 animate-pulse'
+                                                                : indicators.multibagger_score >= 40
+                                                                ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300'
+                                                                : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-800 dark:text-gray-400'
+                                                        }`}
+                                                    >
+                                                        {indicators.multibagger_score >= 60 ? '🎯 ' : ''}{indicators.multibagger_score}%
+                                                    </span>
+                                                    {indicators.multibagger_setup && (
+                                                        <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400">Monthly Reversal</span>
                                                     )}
                                                 </div>
                                             ) : '-'}
                                         </TableCell>
 
-                                        {[0, 1, 2, 3, 4].map((idx) => {
-                                            const dc = data?.daily_changes?.[idx];
-                                            return (
-                                                <TableCell key={idx} align="right">
-                                                    {hasData && dc?.pct != null ? (
+                                        {/* Monthly MACD Cell */}
+                                        <TableCell align="right">
+                                            {hasData && indicators.monthly_macd != null ? (
+                                                <div className="flex flex-col items-end text-[10px] font-mono">
+                                                    <span className="text-purple-600 dark:text-purple-400 font-medium">M: {fmt(indicators.monthly_macd)}</span>
+                                                    <span className="text-gray-400">S: {fmt(indicators.monthly_macd_signal)}</span>
+                                                    <span className={`font-bold ${indicators.monthly_macd_hist >= 0 ? 'text-green-500' : (indicators.monthly_macd_hist > indicators.monthly_macd_hist_prev ? 'text-emerald-400' : 'text-red-500')}`}>
+                                                        H: {fmt(indicators.monthly_macd_hist)}
+                                                        {indicators.monthly_macd_hist > indicators.monthly_macd_hist_prev && ' ↗'}
+                                                    </span>
+                                                </div>
+                                            ) : '-'}
+                                        </TableCell>
+
+                                        {/* Weekly MACD Cell */}
+                                        <TableCell align="right">
+                                            {hasData && indicators.weekly_macd != null ? (
+                                                <div className="flex flex-col items-end text-[10px] font-mono">
+                                                    <span className="text-indigo-600 dark:text-indigo-400 font-medium">M: {fmt(indicators.weekly_macd)}</span>
+                                                    <span className="text-gray-400">S: {fmt(indicators.weekly_macd_signal)}</span>
+                                                    <span className={`font-bold ${indicators.weekly_macd_hist >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                                        H: {fmt(indicators.weekly_macd_hist)}
+                                                    </span>
+                                                </div>
+                                            ) : '-'}
+                                        </TableCell>
+
+                                        {(timeframeView === 'all' || timeframeView === 'daily') && (
+                                            <>
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && data?.volume != null ? (
+                                                        (() => {
+                                                            const v = data.volume;
+                                                            let display = '';
+                                                            if (v >= 10000000) display = (v / 10000000).toFixed(2) + ' Cr';
+                                                            else if (v >= 100000) display = (v / 100000).toFixed(2) + ' L';
+                                                            else if (v >= 1000) display = (v / 1000).toFixed(1) + ' K';
+                                                            else display = v.toLocaleString();
+                                                            return <span>{display}</span>;
+                                                        })()
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs">
+                                                    {hasData && data?.vol_surge != null ? (
+                                                        (() => {
+                                                            const s = data.vol_surge;
+                                                            const surgeStyle = s >= 2.0
+                                                                ? { color: '#10b981', fontWeight: 'bold' as const }
+                                                                : s >= 1.5
+                                                                    ? { color: '#f59e0b', fontWeight: 'bold' as const }
+                                                                    : { color: '#9ca3af' };
+                                                            return (
+                                                                <div className="flex flex-col items-end">
+                                                                    <span style={surgeStyle}>{s.toFixed(1)}x</span>
+                                                                </div>
+                                                            );
+                                                        })()
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && data.high_52w ? (
+                                                        (() => {
+                                                            const diffPct = ((data.high_52w - ltp) / data.high_52w * 100);
+                                                            const isNearHigh = diffPct <= 3.0;
+                                                            return (
+                                                                <div className="flex flex-col items-end">
+                                                                    <span style={isNearHigh ? { color: "#10b981", fontWeight: "bold" } : {}}>
+                                                                        {fmt(data.high_52w)}
+                                                                    </span>
+                                                                </div>
+                                                            );
+                                                        })()
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && data.low_52w ? (
+                                                        (() => {
+                                                            const diffPct = ((ltp - data.low_52w) / data.low_52w * 100);
+                                                            const isNearLow = diffPct <= 3.0;
+                                                            return (
+                                                                <div className="flex flex-col items-end">
+                                                                    <span style={isNearLow ? { color: "#f43f5e", fontWeight: "bold" } : {}}>
+                                                                        {fmt(data.low_52w)}
+                                                                    </span>
+                                                                </div>
+                                                            );
+                                                        })()
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="center">
+                                                    {hasData && indicators.box_formation ? (
+                                                        <div className="flex flex-col items-center gap-1 min-w-[50px]">
+                                                            {indicators.box_formation.breakout === 'up' && (
+                                                                <span className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 font-bold px-1.5 py-0.5 rounded text-[10px] border border-emerald-200 dark:border-emerald-800">🚀 UP</span>
+                                                            )}
+                                                            {indicators.box_formation.breakout === 'down' && (
+                                                                <span className="bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 font-bold px-1.5 py-0.5 rounded text-[10px] border border-rose-200 dark:border-rose-800">📉 DOWN</span>
+                                                            )}
+                                                            {indicators.box_formation.breakout === 'none' && indicators.box_formation.detected && (
+                                                                <span className="bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 font-bold px-1.5 py-0.5 rounded text-[10px] border border-blue-200 dark:border-blue-800">BOX</span>
+                                                            )}
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                {[0, 1, 2, 3, 4].map((idx) => {
+                                                    const dc = data?.daily_changes?.[idx];
+                                                    return (
+                                                        <TableCell key={idx} align="right">
+                                                            {hasData && dc?.pct != null ? (
+                                                                <div className="flex flex-col items-end text-[10px] font-mono">
+                                                                    <span className={dc.pct >= 0 ? 'text-green-600' : 'text-red-600'}>
+                                                                        {dc.pct > 0 && '+'}{dc.pct.toFixed(2)}%
+                                                                    </span>
+                                                                </div>
+                                                            ) : '-'}
+                                                        </TableCell>
+                                                    );
+                                                })}
+
+                                                <TableCell align="right">
+                                                    {hasData && data?.change_7d != null ? (
                                                         <div className="flex flex-col items-end text-[10px] font-mono">
-                                                            <span className="dark:text-slate-200">{fmt(dc.close)}</span>
-                                                            <span className={dc.pct >= 0 ? 'text-green-600' : 'text-red-600'}>
-                                                                {dc.pct > 0 && '+'}{dc.pct.toFixed(2)}%
+                                                            <span className={data.change_7d >= 0 ? 'text-green-600' : 'text-red-600'}>
+                                                                {data.change_7d > 0 && '+'}{data.change_7d.toFixed(2)}%
                                                             </span>
                                                         </div>
                                                     ) : '-'}
                                                 </TableCell>
-                                            );
-                                        })}
 
-                                        <TableCell align="right">
-                                            {hasData && data?.change_7d != null ? (
-                                                <div className="flex flex-col items-end text-[10px] font-mono">
-                                                    <span className="dark:text-slate-200">{fmt(data.close_7d)}</span>
-                                                    <span className={data.change_7d >= 0 ? 'text-green-600' : 'text-red-600'}>
-                                                        {data.change_7d > 0 && '+'}{data.change_7d.toFixed(2)}%
-                                                    </span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right">
-                                            {hasData && data?.change_30d != null ? (
-                                                <div className="flex flex-col items-end text-[10px] font-mono">
-                                                    <span className="dark:text-slate-200">{fmt(data.close_30d)}</span>
-                                                    <span className={data.change_30d >= 0 ? 'text-green-600' : 'text-red-600'}>
-                                                        {data.change_30d > 0 && '+'}{data.change_30d.toFixed(2)}%
-                                                    </span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right" className={`font-bold ${indicators.rsi > 70 ? 'text-red-500' : indicators.rsi < 30 ? 'text-green-500' : 'dark:text-slate-200'}`}>
-                                            {hasData ? fmt(indicators.rsi) : '-'}
-                                        </TableCell>
-                                        <TableCell align="right" className="font-mono dark:text-slate-300">
-                                            {hasData ? fmt(indicators.adx) : '-'}
-                                        </TableCell>
-                                        <TableCell align="right" className="font-mono dark:text-slate-300">
-                                            {hasData ? (
-                                                <div className="flex flex-col items-end text-[10px]">
-                                                    <span>{fmt(indicators.sma_50)}</span>
-                                                    <span className={ltp > indicators.sma_50 ? "text-green-500" : "text-red-500"}>
-                                                        {indicators.sma_50 ? `${((ltp - indicators.sma_50) / indicators.sma_50 * 100).toFixed(2)}%` : '-'}
-                                                    </span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-                                        <TableCell align="right" className="font-mono dark:text-slate-300">
-                                            {hasData ? (
-                                                <div className="flex flex-col items-end text-[10px]">
-                                                    <span>{fmt(indicators.sma_200)}</span>
-                                                    <span className={ltp > indicators.sma_200 ? "text-green-500" : "text-red-500"}>
-                                                        {indicators.sma_200 ? `${((ltp - indicators.sma_200) / indicators.sma_200 * 100).toFixed(2)}%` : '-'}
-                                                    </span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right">
-                                            {hasData ? (
-                                                <div className="flex flex-col text-[10px]">
-                                                    <span className="text-blue-500">K: {fmt(indicators.stoch_k)}</span>
-                                                    <span className="text-orange-500">D: {fmt(indicators.stoch_d)}</span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right">
-                                            {hasData ? (
-                                                <div className="flex flex-col text-[10px]">
-                                                    <span className="text-green-500">+DI: {fmt(indicators.dmp)}</span>
-                                                    <span className="text-red-500">-DI: {fmt(indicators.dmn)}</span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right">
-                                            {hasData ? (
-                                                <div className="flex flex-col text-[10px] items-end">
-                                                    <span className="text-gray-500 dark:text-slate-400">M: {fmt(indicators.macd)}</span>
-                                                    <span className="text-gray-500 dark:text-slate-400">S: {fmt(indicators.macd_signal)}</span>
-                                                    <span className={`font-bold ${indicators.macd_hist >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                                        H: {fmt(indicators.macd_hist)}
-                                                    </span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        <TableCell align="right">
-                                            {hasData ? (
-                                                <div className="flex flex-col gap-0.5 items-end text-[10px]">
-                                                    <span className="text-gray-400">U: <span className="text-gray-600 dark:text-slate-300">{fmt(indicators.bb_upper)}</span></span>
-                                                    <span className="text-gray-400">M: <span className="text-gray-600 dark:text-slate-300">{fmt(indicators.bb_middle)}</span></span>
-                                                    <span className="text-gray-400">L: <span className="text-gray-600 dark:text-slate-300">{fmt(indicators.bb_lower)}</span></span>
-                                                </div>
-                                            ) : '-'}
-                                        </TableCell>
-
-                                        {[
-                                            { key: 's1', label: 'S1', color: 'text-green-500' },
-                                            { key: 'r1', label: 'R1', color: 'text-red-500' },
-                                            { key: 's2', label: 'S2', color: 'text-green-600' },
-                                            { key: 'r2', label: 'R2', color: 'text-red-600' }
-                                        ].map(({ key, color }) => {
-                                            const val = pp[key];
-                                            const diff = val && ltp ? ((ltp - val) / val) * 100 : null;
-                                            return (
-                                                <TableCell key={key} align="right">
-                                                    {hasData && val ? (
-                                                        <div className="flex flex-col items-end text-[10px]">
-                                                            <span className={`${color} font-bold`}>{fmt(val)}</span>
-                                                            <span className={diff && diff > 0 ? "text-green-400" : "text-red-400"}>
-                                                                {diff ? `${diff > 0 ? '+' : ''}${diff.toFixed(2)}%` : '-'}
+                                                <TableCell align="right">
+                                                    {hasData && data?.change_30d != null ? (
+                                                        <div className="flex flex-col items-end text-[10px] font-mono">
+                                                            <span className={data.change_30d >= 0 ? 'text-green-600' : 'text-red-600'}>
+                                                                {data.change_30d > 0 && '+'}{data.change_30d.toFixed(2)}%
                                                             </span>
                                                         </div>
                                                     ) : '-'}
                                                 </TableCell>
-                                            );
-                                        })}
+
+                                                <TableCell align="right" className={`font-bold ${indicators.rsi > 70 ? 'text-red-500' : indicators.rsi < 30 ? 'text-green-500' : 'dark:text-slate-200'}`}>
+                                                    {hasData ? fmt(indicators.rsi) : '-'}
+                                                </TableCell>
+                                                <TableCell align="right" className="font-mono dark:text-slate-300">
+                                                    {hasData ? fmt(indicators.adx) : '-'}
+                                                </TableCell>
+                                                <TableCell align="right" className="font-mono dark:text-slate-300">
+                                                    {hasData ? fmt(indicators.sma_50) : '-'}
+                                                </TableCell>
+                                                <TableCell align="right" className="font-mono dark:text-slate-300">
+                                                    {hasData ? fmt(indicators.sma_200) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right">
+                                                    {hasData ? (
+                                                        <div className="flex flex-col text-[10px]">
+                                                            <span className="text-blue-500">K: {fmt(indicators.stoch_k)}</span>
+                                                            <span className="text-orange-500">D: {fmt(indicators.stoch_d)}</span>
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right">
+                                                    {hasData ? (
+                                                        <div className="flex flex-col text-[10px]">
+                                                            <span className="text-green-500">+DI: {fmt(indicators.dmp)}</span>
+                                                            <span className="text-red-500">-DI: {fmt(indicators.dmn)}</span>
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right">
+                                                    {hasData ? (
+                                                        <div className="flex flex-col text-[10px] items-end">
+                                                            <span className={`font-bold ${indicators.macd_hist >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                                                H: {fmt(indicators.macd_hist)}
+                                                            </span>
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right">
+                                                    {hasData ? (
+                                                        <div className="flex flex-col gap-0.5 items-end text-[10px]">
+                                                            <span className="text-gray-400">U: <span className="text-gray-600 dark:text-slate-300">{fmt(indicators.bb_upper)}</span></span>
+                                                            <span className="text-gray-400">L: <span className="text-gray-600 dark:text-slate-300">{fmt(indicators.bb_lower)}</span></span>
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                {[
+                                                    { key: 's1', label: 'S1', color: 'text-green-500' },
+                                                    { key: 'r1', label: 'R1', color: 'text-red-500' }
+                                                ].map(({ key, color }) => {
+                                                    const val = pp[key];
+                                                    return (
+                                                        <TableCell key={key} align="right">
+                                                            {hasData && val ? (
+                                                                <span className={`${color} font-bold text-[10px]`}>{fmt(val)}</span>
+                                                            ) : '-'}
+                                                        </TableCell>
+                                                    );
+                                                })}
+                                            </>
+                                        )}
+
+                                        {(timeframeView === 'all' || timeframeView === 'monthly' || timeframeView === 'multibagger') && (
+                                            <>
+                                                <TableCell align="right" className={`font-bold ${indicators.monthly_rsi > 70 ? 'text-red-500' : indicators.monthly_rsi < 40 ? 'text-green-500 font-bold font-mono' : 'dark:text-slate-200 font-mono'}`}>
+                                                    {hasData && indicators.monthly_rsi != null ? fmt(indicators.monthly_rsi) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right">
+                                                    {hasData && indicators.monthly_stoch_k != null ? (
+                                                        <div className="flex flex-col text-[10px]">
+                                                            <span className="text-purple-500 font-bold">K: {fmt(indicators.monthly_stoch_k)}</span>
+                                                            <span className="text-orange-500">D: {fmt(indicators.monthly_stoch_d)}</span>
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && indicators.monthly_adx != null ? fmt(indicators.monthly_adx) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && indicators.monthly_sma_50 != null ? fmt(indicators.monthly_sma_50) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && indicators.monthly_sma_200 != null ? fmt(indicators.monthly_sma_200) : '-'}
+                                                </TableCell>
+                                            </>
+                                        )}
+
+                                        {(timeframeView === 'all' || timeframeView === 'weekly' || timeframeView === 'multibagger') && (
+                                            <>
+                                                <TableCell align="right" className={`font-bold ${indicators.weekly_rsi > 70 ? 'text-red-500' : indicators.weekly_rsi < 40 ? 'text-green-500' : 'dark:text-slate-200'}`}>
+                                                    {hasData && indicators.weekly_rsi != null ? fmt(indicators.weekly_rsi) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right">
+                                                    {hasData && indicators.weekly_stoch_k != null ? (
+                                                        <div className="flex flex-col text-[10px]">
+                                                            <span className="text-indigo-500 font-bold">K: {fmt(indicators.weekly_stoch_k)}</span>
+                                                            <span className="text-orange-500">D: {fmt(indicators.weekly_stoch_d)}</span>
+                                                        </div>
+                                                    ) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && indicators.weekly_adx != null ? fmt(indicators.weekly_adx) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && indicators.weekly_sma_50 != null ? fmt(indicators.weekly_sma_50) : '-'}
+                                                </TableCell>
+
+                                                <TableCell align="right" className="font-mono text-xs dark:text-slate-300">
+                                                    {hasData && indicators.weekly_sma_200 != null ? fmt(indicators.weekly_sma_200) : '-'}
+                                                </TableCell>
+                                            </>
+                                        )}
                                     </TableRow>
                                 );
                             })}

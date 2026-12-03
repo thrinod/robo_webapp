@@ -776,3 +776,113 @@ export const clearChecklistJournal = async () => {
     return api.delete('/checklist/journal');
 };
 
+// --- Market & Graph Analysis Notes Endpoints ---
+export interface NiftyDailySnapshot {
+    available: boolean;
+    source?: string | null;
+    date: string;
+    open?: number | null;
+    high?: number | null;
+    low?: number | null;
+    close?: number | null;
+    prev_close?: number | null;
+    change?: number | null;
+    change_pct?: number | null;
+    range_points?: number | null;
+    message?: string;
+}
+
+export interface FiiFaoSnapshot {
+    available: boolean;
+    source?: string | null;
+    date: string;
+    future_index_long?: number;
+    future_index_short?: number;
+    future_index_net?: number;
+    future_index_net_amount?: number | null;
+    future_stock_long?: number;
+    future_stock_short?: number;
+    future_stock_net?: number;
+    future_stock_net_amount?: number | null;
+    option_index_call_long?: number;
+    option_index_put_long?: number;
+    option_index_call_short?: number;
+    option_index_put_short?: number;
+    option_index_call_net?: number;
+    option_index_put_net?: number;
+    option_index_net?: number;
+    option_index_net_amount?: number | null;
+    option_stock_call_long?: number;
+    option_stock_put_long?: number;
+    option_stock_call_short?: number;
+    option_stock_put_short?: number;
+    option_stock_net?: number;
+    option_stock_net_amount?: number | null;
+    cash_buy?: number | null;
+    cash_sell?: number | null;
+    cash_net?: number | null;
+    nifty_close?: number | null;
+    nifty_change?: number | null;
+    nifty_change_pct?: number | null;
+    upstox_categories?: Record<string, {
+        buy_amount?: number | null;
+        sell_amount?: number | null;
+        net_amount?: number | null;
+        buy_contracts?: number;
+        sell_contracts?: number;
+        oi_contracts?: number;
+        oi_amount?: number | null;
+        total_long_contracts?: number;
+        total_short_contracts?: number;
+        net_contracts?: number;
+        total_call_long_contracts?: number;
+        total_put_long_contracts?: number;
+        total_call_short_contracts?: number;
+        total_put_short_contracts?: number;
+    }>;
+    message?: string;
+}
+
+export interface MarketAnalysisNotePayload {
+    date: string;
+    bias: string;
+    timeframe: string;
+    tags: string[];
+    support_levels: string;
+    resistance_levels: string;
+    notes: string;
+    nifty?: NiftyDailySnapshot | null;
+    fii?: FiiFaoSnapshot | null;
+    updated_at?: string;
+}
+
+export const getMarketDailySnapshot = async (date: string) => {
+    const res = await api.get('/market/daily-snapshot', { params: { date } });
+    return res.data as { status: string; date: string; nifty: NiftyDailySnapshot; fii: FiiFaoSnapshot };
+};
+
+export const getFiiHistory = async (days = 60, endDate?: string) => {
+    const res = await api.get('/market/fii/history', { params: { days, ...(endDate ? { end_date: endDate } : {}) } });
+    return res.data as { status: string; source?: string | null; rows: FiiFaoSnapshot[] };
+};
+
+export const getMarketAnalysisNotes = async () => {
+    try {
+        const res = await api.get('/notes/market');
+        return (res.data?.data || []) as MarketAnalysisNotePayload[];
+    } catch {
+        return null;
+    }
+};
+
+export const saveMarketAnalysisNote = async (note: MarketAnalysisNotePayload) => {
+    const res = await api.post('/notes/market', note);
+    return res.data;
+};
+
+export const deleteMarketAnalysisNote = async (date: string) => {
+    const res = await api.delete(`/notes/market/${encodeURIComponent(date)}`);
+    return res.data;
+};
+
+

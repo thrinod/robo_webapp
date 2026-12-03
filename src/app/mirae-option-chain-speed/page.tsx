@@ -2542,22 +2542,14 @@ export default function MiraeSpeedOptionChain() {
                       )}
                     </TableCell>
                     <TableCell align="right" className="font-bold text-green-700 dark:text-green-400">
-                      <div>{row.ce ? row.ce.last_price : '-'}</div>
-                      {row.ce && row.ce.pchange !== undefined && (
-                        <span className={clsx("text-[10px] font-bold block mt-0.5",
-                          row.ce.pchange > 0 ? "text-green-600 dark:text-green-400" :
-                          row.ce.pchange < 0 ? "text-red-600 dark:text-red-400" : "text-gray-500"
-                        )}>
-                          {row.ce.pchange > 0 ? '+' : ''}{row.ce.pchange.toFixed(2)}%
-                        </span>
-                      )}
+                      {row.ce ? row.ce.last_price : '-'}
                       {cePos && cePos.quantity > 0 && (
                         <div className="flex flex-col text-sm mt-1">
                           <span className="font-bold text-blue-600">Qty: {cePos.quantity}</span>
                         </div>
                       )}
                       {row.ce && selectedItems[`${row.ce.instrument_key}_BUY`] && (
-                        <div className="text-[9px] text-indigo-500 font-black mt-0.5">
+                        <div className="text-[9px] text-indigo-500 font-black mt-0.5 animate-pulse">
                           Order: {getCalculatedQty(`${row.ce.instrument_key}_BUY`, 'BUY', row.ce.last_price)} ({getCalculatedQty(`${row.ce.instrument_key}_BUY`, 'BUY', row.ce.last_price) / (row.ce.lot_size || getLotSize(index))} L)
                         </div>
                       )}
@@ -2605,22 +2597,14 @@ export default function MiraeSpeedOptionChain() {
                       />
                     </TableCell>
                     <TableCell align="right" className="font-bold text-red-700 dark:text-red-400">
-                      <div>{row.pe ? row.pe.last_price : '-'}</div>
-                      {row.pe && row.pe.pchange !== undefined && (
-                        <span className={clsx("text-[10px] font-bold block mt-0.5",
-                          row.pe.pchange > 0 ? "text-green-600 dark:text-green-400" :
-                          row.pe.pchange < 0 ? "text-red-600 dark:text-red-400" : "text-gray-500"
-                        )}>
-                          {row.pe.pchange > 0 ? '+' : ''}{row.pe.pchange.toFixed(2)}%
-                        </span>
-                      )}
+                      {row.pe ? row.pe.last_price : '-'}
                       {pePos && pePos.quantity > 0 && (
                         <div className="flex flex-col text-sm mt-1">
                           <span className="font-bold text-blue-600">Qty: {pePos.quantity}</span>
                         </div>
                       )}
                       {row.pe && selectedItems[`${row.pe.instrument_key}_BUY`] && (
-                        <div className="text-[9px] text-indigo-500 font-black mt-0.5">
+                        <div className="text-[9px] text-indigo-500 font-black mt-0.5 animate-pulse">
                           Order: {getCalculatedQty(`${row.pe.instrument_key}_BUY`, 'BUY', row.pe.last_price)} ({getCalculatedQty(`${row.pe.instrument_key}_BUY`, 'BUY', row.pe.last_price) / (row.pe.lot_size || getLotSize(index))} L)
                         </div>
                       )}
